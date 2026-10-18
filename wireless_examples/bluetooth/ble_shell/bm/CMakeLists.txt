@@ -63,3 +63,8 @@ mcux_convert_binary(
         TOOLCHAINS armgcc iar
         BINARY ${APPLICATION_BINARY_DIR}/${CONFIG_TOOLCHAIN}/ble_shell_${board}.srec
 )
+
+mcux_convert_binary(
+        TOOLCHAINS armgcc iar
+        BINARY ${APPLICATION_BINARY_DIR}/${MCUX_SDK_PROJECT_NAME}.hex
+)
