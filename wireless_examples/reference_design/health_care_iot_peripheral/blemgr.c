@@ -332,9 +332,20 @@ static void GapGenericCallback(gapGenericEvent_t *pGenericEvent)
     switch (pGenericEvent->eventType)
     {
         case gInternalError_c:
+        {
+            uint32_t sr;
+            uint32_t freeHeap;
+            uint32_t minFreeHeap;
+
             PRINTF("Internal error: %d, source: %d, hci opcode: 0x%x\n",
                    pGenericEvent->eventData.internalError.errorCode, pGenericEvent->eventData.internalError.errorSource,
                    pGenericEvent->eventData.internalError.hciCommandOpcode);
+            /* Report the heap usage to tell an exhausted heap from other out of memory causes */
+            OSA_EnterCritical(&sr);
+            freeHeap    = MEM_GetFreeHeapSize();
+            minFreeHeap = MEM_GetFreeHeapSizeLowWaterMark();
+            OSA_ExitCritical(sr);
+            PRINTF("Heap free: %u, min: %u\n", (unsigned int)freeHeap, (unsigned int)minFreeHeap);
             /* The host stack reports error gBleInvalidParameter_c each time a malformed HCI event is received.
              * Invalid parameters may be the result of malformed air packets (e.g.  Sweyntooth).
              * Handle these errors gracefully.
@@ -342,6 +353,7 @@ static void GapGenericCallback(gapGenericEvent_t *pGenericEvent)
             assert((pGenericEvent->eventData.internalError.errorCode == gBleInvalidParameter_c) ||
                    (pGenericEvent->eventData.internalError.errorCode == gHciUnknownConnectionIdentifier_c));
             break;
+        }
         default:
             break;
     }
