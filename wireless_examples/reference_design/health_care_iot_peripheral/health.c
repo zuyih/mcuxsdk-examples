@@ -27,6 +27,8 @@
 #define MESSAGE_QUEUE_DEPTH 10
 /** The size of the datastore in bytes */
 #define DATASTORE_SIZE FSL_FEATURE_SYSCON_FLASH_SECTOR_SIZE_BYTES
+/** The number of measurements between two free heap reports */
+#define HEAP_REPORT_INTERVAL 10
 /** All resources required to wake up from sensor pin */
 #define SENSOR_PIN_RESOURCES 3, kResource_Hfdsm, kResource_WakeupPinInt0, kResource_WakeupPinInt2
 #if defined(__CC_ARM) || defined(__ARMCC_VERSION)
@@ -91,6 +93,8 @@ static connectivity_idle_task_t s_idleTask;
 static void *s_idleContext;
 /** Watchdog user handle */
 static safety_watchdog_handle_t s_watchdogHandle;
+/** The number of measurements since the last free heap report */
+static uint32_t s_heapReportCount;
 
 /*******************************************************************************
  * Code
@@ -152,6 +156,22 @@ static void HealthMsgHandler(health_message_t *msg)
             s_measurementOngoing = false;
             (void)s_measurementOngoing;
             SAFETY_WatchdogFeed(s_watchdogHandle);
+
+            /* Periodically report the heap usage to help tracking memory leaks */
+            if (++s_heapReportCount >= HEAP_REPORT_INTERVAL)
+            {
+                uint32_t sr;
+                uint32_t freeHeap;
+                uint32_t minFreeHeap;
+
+                s_heapReportCount = 0;
+                /* The free block list may be modified from interrupt context */
+                OSA_EnterCritical(&sr);
+                freeHeap    = MEM_GetFreeHeapSize();
+                minFreeHeap = MEM_GetFreeHeapSizeLowWaterMark();
+                OSA_ExitCritical(sr);
+                PRINTF("Heap free: %u, min: %u\n", (unsigned int)freeHeap, (unsigned int)minFreeHeap);
+            }
             break;
         }
     }
